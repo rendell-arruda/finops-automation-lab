@@ -20,13 +20,13 @@ def main():
     setup_logging()
     logging.info("Iniciando o script para obter instâncias EC2")
 
-    instances = get_ec2_instances()
-    logging.info("script finaliado com sucesso")
+    try:
+        instances = get_ec2_instances()
+        logging.info("Script finalizado com sucesso")
+    except Exception as e:
+        logging.error(f"Erro ao obter instâncias EC2: {e}")
+        return
 
-try:
-    instances = get_ec2_instances()
-except Exception as e:
-    logging.error(f"Erro ao obter instâncias EC2: {e}")
 
 if __name__ == "__main__":
     main()
