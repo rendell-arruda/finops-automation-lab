@@ -1,5 +1,6 @@
 from datetime import datetime
-
+import csv
+import os
 import boto3
 import logging 
 
@@ -63,6 +64,18 @@ def get_bucket_size(bucket_name, region):
     except Exception as e:        
         logging.warning(f"Erro ao obter tamanho do bucket {bucket_name}: {e}")
         return 0.0
+    
+def export_to_csv(data):
+    os.makedirs('reports', exist_ok=True)
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    filename = f"reports/s3_analysis_{timestamp}.csv"
+
+    with open(filename, mode='w', newline='', encoding='utf-8') as f:
+        writer = csv.DictWriter(f, fieldnames=data[0].keys())
+        writer.writeheader()
+        writer.writerows(data)  
+
+    logging.info(f"Relatório exportado para {filename}")  
 
 def main():
     setup_logging()
@@ -70,7 +83,8 @@ def main():
 
     s3 = boto3.client('s3')
     buckets = list_buckets(s3)
-
+    
+    data = []
     for bucket in buckets:
         name = bucket['Name']
         created = bucket['CreationDate']
@@ -78,7 +92,15 @@ def main():
         region = get_buckets_region(s3, name)
         size_mb = get_bucket_size(name, region)
         logging.info(f"Bucket Name: {name} | Criado em: {created} | Região: {region} | Tamanho: {size_mb} MB | Lifecycle: {lifecycle}")
+        data.append({
+            'Bucket Name': name,
+            'Creation Date': created,
+            'Region': region,
+            'Size (MB)': size_mb,
+            'Has Lifecycle': lifecycle
+        })
 
+    export_to_csv(data)
     logging.info(f"total de buckets encontrados: {len(buckets)}")
 
 if __name__ == "__main__":
