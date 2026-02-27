@@ -1,5 +1,7 @@
+from datetime import datetime
+
 import boto3
-import logging
+import logging 
 
 def setup_logging():
     logging.basicConfig(
@@ -21,6 +23,47 @@ def has_lifecyle(s3_client, bucket_name):
         else:
             return "Erro"
 
+def get_buckets_region(s3_client, bucket_name):
+    try:
+        response = s3_client.get_bucket_location(Bucket = bucket_name)
+        region = response.get('LocationConstraint')
+        if region is None:
+            return "us-east-1"
+        return region
+    except Exception as e:
+        logging.warning(f"Erro ao obter região do bucket {bucket_name}: {e}")
+        return "Desconhecido" 
+
+def get_bucket_size(bucket_name, region):
+    try:
+        cloudwatch = boto3.client('cloudwatch', region_name=region)
+        response = cloudwatch.get_metric_statistics(
+            Namespace='AWS/S3',
+            MetricName='BucketSizeBytes',
+            Dimensions=[
+                {
+                    'Name': 'BucketName',
+                    'Value': bucket_name
+                },
+                {
+                    'Name': 'StorageType',
+                    'Value': 'StandardStorage'
+                }
+            ],
+            StartTime=datetime.now().replace(hour=0, minute=0, second=0),
+            EndTime=datetime.now(),
+            Period=86400,
+            Statistics=['Average']
+        )
+        datapoints = response.get('Datapoints', [])
+        if datapoints:
+            size_bytes = datapoints[-1]['Average']
+            return round(size_bytes / (1024 ** 2), 4)  # Convertendo para MB
+        return 0.0
+    except Exception as e:        
+        logging.warning(f"Erro ao obter tamanho do bucket {bucket_name}: {e}")
+        return 0.0
+
 def main():
     setup_logging()
     logging.info("Iniciando o script para listar buckets S3")
@@ -32,7 +75,9 @@ def main():
         name = bucket['Name']
         created = bucket['CreationDate']
         lifecycle = has_lifecyle(s3, name)
-        logging.info(f"Bucket Name: {name} | Criado em: {created} | Lifecycle: {lifecycle}")
+        region = get_buckets_region(s3, name)
+        size_mb = get_bucket_size(name, region)
+        logging.info(f"Bucket Name: {name} | Criado em: {created} | Região: {region} | Tamanho: {size_mb} MB | Lifecycle: {lifecycle}")
 
     logging.info(f"total de buckets encontrados: {len(buckets)}")
 
