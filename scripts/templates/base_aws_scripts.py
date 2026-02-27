@@ -1,5 +1,5 @@
 import boto3
-# importa o módulo de logging para registrar mensagens de log
+# importa o módulo de logging para registrar mensagens de logpython3 --version
 import logging
 # importa o módulo os para acessar variáveis de ambiente e manipular caminhos de arquivos
 import os
